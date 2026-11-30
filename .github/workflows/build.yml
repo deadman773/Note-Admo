@@ -1,0 +1,56 @@
+name: Build Note Go Release APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        run: |
+          for f in *.zip; do
+            if [ -f "$f" ]; then
+              unzip -o "$f" -x ".github/*"
+            fi
+          done
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate Android project scaffolding
+        run: flutter create . --platforms=android --org com.notego --project-name notego
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Configure Note Go Android Manifest, Icons, Start.io Ads & compileSdk 36
+        run: python3 scripts/configure_android.py
+
+      - name: Build Release APK
+        run: flutter build apk --release
+
+      - name: Prepare Release APK artifact
+        run: cp build/app/outputs/flutter-apk/app-release.apk NoteGo-v1.0.0-release.apk
+
+      - name: Upload Note Go Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoteGo-Release-APK
+          path: NoteGo-v1.0.0-release.apk
+          retention-days: 30
