@@ -39,7 +39,36 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
-      - name: Configure Note Go Android Manifest, Icons, AdMob Ads & SDK 36
+      - name: Prepare Release Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+            echo "KEYSTORE_PASSWORD=$SECRET_STORE_PASS" >> $GITHUB_ENV
+            echo "KEY_ALIAS=$SECRET_KEY_ALIAS" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=$SECRET_KEY_PASS" >> $GITHUB_ENV
+            echo "Using saved Release Keystore from GitHub Secrets."
+          else
+            PASS="NoteGo2026ReleaseKey"
+            ALIAS="notego"
+            keytool -genkey -v \
+              -keystore android/app/upload-keystore.jks \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias "$ALIAS" \
+              -storepass "$PASS" -keypass "$PASS" \
+              -dname "CN=BakiGO, OU=GoApps, O=GoApps, L=Algiers, S=Algiers, C=DZ"
+            echo "KEYSTORE_PASSWORD=$PASS" >> $GITHUB_ENV
+            echo "KEY_ALIAS=$ALIAS" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=$PASS" >> $GITHUB_ENV
+            base64 -w 0 android/app/upload-keystore.jks > KEYSTORE_BASE64.txt
+            echo "Generated new Release Keystore automatically."
+          fi
+
+      - name: Configure Note Go Android Manifest, Icons, AdMob Ads, Signing & SDK 36
         run: python3 scripts/configure_android.py
 
       - name: Build Release APK
@@ -54,3 +83,13 @@ jobs:
           name: NoteGo-Release-APK
           path: NoteGo-v1.2.0-release.apk
           retention-days: 30
+
+      - name: Backup Generated Keystore (save once for future updates)
+        if: hashFiles('KEYSTORE_BASE64.txt') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoteGo-Keystore-Backup
+          path: |
+            android/app/upload-keystore.jks
+            KEYSTORE_BASE64.txt
+          retention-days: 1
