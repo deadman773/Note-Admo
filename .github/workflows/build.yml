@@ -69,7 +69,17 @@ jobs:
           fi
 
       - name: Configure Note Go Android Manifest, Icons, AdMob Ads, Signing & SDK 36
-        run: python3 scripts/configure_android.py
+        run: |
+          python3 scripts/configure_android.py
+          python3 - << 'EOF'
+          p = "android/app/build.gradle.kts"
+          t = open(p, encoding="utf-8").read()
+          t = t.replace("java.util.Properties()", "Properties()")
+          t = t.replace("java.io.FileInputStream(", "FileInputStream(")
+          if "import java.util.Properties" not in t:
+              t = "import java.util.Properties\nimport java.io.FileInputStream\n\n" + t
+          open(p, "w", encoding="utf-8").write(t)
+          EOF
 
       - name: Build Release APK
         run: flutter build apk --release
